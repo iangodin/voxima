@@ -21,7 +21,9 @@ void Narrator::setup( std::string_view name, std::string_view lang, Script &scri
 	// for script/voice lookup (Script::fetch keys on it verbatim).
 	_tts_language = language::primary_subtag( lang );
 	_mic = stage.mic( lang );
-	_voice_ref = stage.voice_dir() / script.fetch( lang, "voices", name ).as_string();
+	const Voice &voice = script.voice( lang, name );
+	_voice_ref = stage.voice_dir() / voice.clip;
+	_voice_settings = voice.settings;
 	_script = script;
 	_tts = stage.tts();
 	_stage = stage;
@@ -71,7 +73,13 @@ double Narrator::speech( const std::vector<std::string> &text )
 		}
 		else
 		{
-			result = _tts->synthesize( t, _voice_ref, _tts_language );
+			// A line's own seed is another take of it, with the voice's other settings
+			SpeechSettings settings = _voice_settings;
+			if ( marked.seed )
+			{
+				settings.seed = marked.seed;
+			}
+			result = _tts->synthesize( t, _voice_ref, _tts_language, 1.0f, settings );
 			if ( !result.success || !result.audio.has_value() )
 			{
 				throw std::runtime_error( "narration speech synthesis failed: " + result.message );

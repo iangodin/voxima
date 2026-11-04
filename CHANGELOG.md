@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Chatterbox's settings, per voice**: a voice in `voices::` can be a dict of `clip` and `guidance_scale`, `exaggeration`,
+  `temperature`, `repetition_penalty`, `min_p`, `top_p` and `seed`. They are checked when the script is loaded and are part of the
+  cache key; speech made without settings is still found in the cache.
+- **Seeds**: `seed` on a voice, or `{seed=N}` in a line for a take of its own, make a take repeatable. Each line that is made reports
+  its seed, so a take you like can be written down.
+
+### Changed
+
+- `TTSClient::synthesize` takes the settings as a new last argument.
+- `TTSClient` starts a new session for another clip, exaggeration or language, because a take otherwise depends on who spoke before.
+
 ## 0.2.0-alpha.1 (2026-11-01)
 
 ### Added

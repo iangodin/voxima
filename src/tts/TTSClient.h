@@ -2,6 +2,7 @@
 #pragma once
 
 #include <audio/AudioBuffer.h>
+#include <utils/Voice.h>
 #include <filesystem>
 #include <memory>
 #include <optional>
@@ -45,6 +46,16 @@ std::string describe_speech( const SpeechStats &stats );
 
 // A line of text cut short for showing in progress, at a character boundary: "The OETF is…"
 std::string short_line( const std::string &text, size_t bytes = 40 );
+
+// The name of the file a line of speech is cached in. Settings are only part of it when there are any, so what was made
+// before there were settings is still found. model_name is the file name alone, so a new model does not reuse old audio.
+std::string speech_cache_name(
+	const std::string &model_name,
+	const std::string &text,
+	const std::filesystem::path &voice_ref_path,
+	const std::string &language,
+	float rate,
+	const SpeechSettings &settings = {} );
 
 // Loaded registry/model/session are opaque here so callers don't need to see
 // audiocpp.h - defined in TTSClient.cpp. unique_ptr<incomplete> requires the
@@ -92,11 +103,15 @@ public:
 	// voice_ref_path is a reference clip to clone the speaker from. rate is
 	// a speaking-rate multiplier (1.0 = unchanged); only forwarded to the
 	// model if the loaded family advertises style-conditioning support.
+	// settings go to the model as they are. Without a seed one is picked and
+	// shown in the progress line, so that a take that is liked can be asked
+	// for again, but it does not count towards finding it in the cache.
 	SynthesisResult synthesize(
 		const std::string &text,
 		const std::filesystem::path &voice_ref_path,
 		const std::string &language,
-		float rate = 1.0f );
+		float rate = 1.0f,
+		const SpeechSettings &settings = {} );
 
 	const SpeechStats &stats() const
 	{
@@ -113,12 +128,15 @@ public:
 		const std::string &language );
 
 private:
+	void start_session();
+
 	std::filesystem::path _model_path;
 	std::string _backend;
 	int _threads;
 	std::unique_ptr<RegistryHandle> _registry;
 	std::unique_ptr<ModelHandle> _model;
 	std::unique_ptr<SessionHandle> _session;
+	std::string _conditioning; // what _session has been given to speak like, empty if nothing yet
 	std::filesystem::path _cache_dir;
 	SpeechStats _stats;
 

@@ -48,17 +48,35 @@ the `*.wav` and `*.safetensors` but the ones above), build, test, and commit, na
 
 - Speech: task `"clon"` (Chatterbox only offers voice cloning here), `audiocpp_request_set_voice_audio` with the
   reference clip. The model and session are loaded when `TTSClient` is made, so a bad model path fails when the
-  render starts, not part way through. One session serves every language.
+  render starts, not part way through. A new session is started for another clip, exaggeration or language (see
+  [Seeds](#seeds)).
 - Alignment: task `"align"`, `audiocpp_request_set_audio` with the speech. Word times come back in samples of the
   aligner's own 16 kHz front end, not the input's rate. Its confidence is always 0.
 - Languages are passed as their primary subtag (`language::primary_subtag`: `en-GB` is spoken as `en`).
 - Each line is cached as a `.wav` in `<render-dir>/tts-cache`, keyed by the text, voice, language, rate and model
-  file name (so a new model does not reuse old audio). audio.cpp has no seed, so the cache is what makes a re-render
-  sound the same.
+  file name (so a new model does not reuse old audio), and by a voice's settings and seed if it has any. Without
+  settings the key is what it was before there were any, so existing speech is still found (`TestVoice.cpp` holds it
+  to that). A line with no seed gets a random one, which is shown in the progress line but left out of the key.
+
+### Seeds
+
+Settings go to audio.cpp as request options, which `audiocpp_session_run` prepares the session with each time. What was
+measured, on the CPU, by comparing the files:
+
+- The same text, settings and seed give the same bytes, in another process and with other lines of the same voice made
+  before it or not.
+- **Seed 0 does not repeat**: audio.cpp's `choose_seed` takes it to mean a random one. Voxima does not allow it.
+- **A session that has conditioned on another clip or exaggeration gives other audio for the same seed.** A different
+  `guidance_scale` or `temperature` before it does not change it. The cause in audio.cpp was not found. So that a take does not
+  depend on who spoke first, `TTSClient` starts a new session when the clip, exaggeration or language changes, which did
+  not add any time that could be measured (for two lines of about 8 s each). Alternating narrators line by line is the worst case
+  for this, and has not been timed by itself.
+- Not tried: seeds on CUDA or Metal, or the same seed across backends. The backend is left out of the key on purpose, so
+  a shared cache works across machines, and a take that is cached stays as it is.
 
 ## Voices
 
-`voices::` in a script names a reference clip per narrator, relative to `--tts-voice-dir` (default `voices`). The
+`voices::` in a script names a reference clip per narrator, with any settings, relative to `--tts-voice-dir` (default `voices`). The
 clips in `voices/chatterbox/` are all CC0 or public domain, with their sources in `voices/chatterbox/SOURCES.md`. Clips
 that need credit (CC BY) are not kept, so a video cannot use one without credit by accident. Avoid Kyutai's Expresso
 and EARS sets (CC-BY-NC).

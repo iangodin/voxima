@@ -10,7 +10,7 @@ using Pronunciations = std::vector<std::pair<std::string, std::string>>;
 
 // Text with the words in the list said as the list says, for the TTS. It goes by whole words, so "HLG" is not found in "HLGs", and
 // case matters. Where more than one could apply the longest is used, and what has been put in is not looked at again.
-// Markers ({name}, see utils/Markers.h) are left as they are.
+// Markers ({name} and {seed=N}, see utils/Markers.h) are left as they are.
 inline std::string apply_pronunciations( std::string_view text, const Pronunciations &list )
 {
 	if ( list.empty() )
@@ -48,6 +48,13 @@ inline std::string apply_pronunciations( std::string_view text, const Pronunciat
 			{
 				out += "{{";
 				i += 2;
+				continue;
+			}
+			const size_t seed_close = text.substr( i, 6 ) == "{seed=" ? text.find( '}', i ) : std::string_view::npos;
+			if ( seed_close != std::string_view::npos )
+			{
+				out += text.substr( i, seed_close + 1 - i );
+				i = seed_close + 1;
 				continue;
 			}
 			size_t close = i + 1;
