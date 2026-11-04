@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **A video with subtitles was cut off where its first subtitle track ended**, picture and sound, and a later cue of another language
+  was dropped. ffmpeg's `-shortest` counted the subtitle track, so whatever came after the last narrated line was lost. If a video of
+  yours ends early, rendering it again gives all of it.
+
 ## 0.2.0-alpha.1 (2026-11-01)
 
 ### Added

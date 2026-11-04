@@ -80,7 +80,7 @@ void FfmpegMux::add_chapters( std::string_view metadata )
 void FfmpegMux::mux()
 {
 	std::stringstream output;
-	output << " -shortest";
+	// (No -shortest: ffmpeg counts a subtitle track as a stream, and would cut the video off where the first one ends)
 	output << " -c:v copy";
 	if ( _acodec == "opus" )
 	{
