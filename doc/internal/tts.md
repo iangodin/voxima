@@ -5,12 +5,15 @@ How the speech is made, and why it is made this way. How to use it in a scene is
 
 ## Models
 
-- **Speech: Chatterbox Multilingual** (Resemble AI, 0.5B, MIT), as a Q8_0 GGUF (`--tts-model`, default
-  `models/Chatterbox-GGUF/chatterbox-q8_0.gguf`). It clones a voice from a short reference clip, so it covers many
-  languages with no fixed voices.
-- **Word timing: Qwen3 Forced Aligner** (0.6B, Apache-2.0), as a GGUF (`--aligner-model`, default
-  `models/Qwen3-ForcedAligner-0.6B-GGUF/qwen3-forced-aligner-0.6b-q8_0.gguf`). Chatterbox gives no word times, so a
-  second pass lines the known text up with the made audio. It is optional, and loaded only when first used.
+- **Speech: Chatterbox Multilingual** (Resemble AI, 0.5B, MIT), as a Q8_0 GGUF (`--tts-model`, or
+  `Chatterbox-GGUF/chatterbox-q8_0.gguf` looked for as below). It clones a voice from a short reference clip, so it covers
+  many languages with no fixed voices.
+- **Word timing: Qwen3 Forced Aligner** (0.6B, Apache-2.0), as a GGUF (`--aligner-model`, or
+  `Qwen3-ForcedAligner-0.6B-GGUF/qwen3-forced-aligner-0.6b-q8_0.gguf` looked for as below). Chatterbox gives no word
+  times, so a second pass lines the known text up with the made audio. It is optional, and loaded only when first used.
+
+Without the option, a model is looked for in `models`, `$VOXIMA_MODELS` and the installed `share/voxima/models`, and the
+first that has it is used.
 
 Both come from the `audio-cpp/audio.cpp-gguf` Hugging Face repository (`download_models.py`), into `models/`, which
 is not committed. That repository bundles many models; each keeps its original license, and the GGUF conversion adds
@@ -33,8 +36,10 @@ Rejected, and why:
 `git subtree add --squash` (not a submodule: everything it needs is already in its tree). It is built in every
 configuration, with only the model families used (`AUDIOCPP_MODEL_SET=custom`,
 `AUDIOCPP_MODELS=chatterbox,qwen3_forced_aligner`; the aligner pulls in `qwen3_asr`'s shared front end). It is added
-before Voxima's `-Werror` flags so they do not reach it. CPU by default; `VOXIMA_TTS_CUDA=ON` builds the CUDA backend
-(about 8-9 times faster than the CPU on an RTX 3070 Ti, where the CPU takes about 4 times real time with 4 threads).
+before Voxima's `-Werror` flags so they do not reach it. The CPU backend is always built. `VOXIMA_TTS_CUDA=ON` builds the
+CUDA backend (about 8-9 times faster than the CPU on an RTX 3070 Ti, where the CPU takes about 4 times real time with 4
+threads), and on Apple the Metal backend is built unless `VOXIMA_TTS_METAL=OFF`. `--tts-backend best` uses a GPU if there is
+one. CI builds Metal but does not run it.
 
 Its WAV and safetensors files (test audio and the weights of models Voxima does not use, about 84 MB) were taken out
 of the whole history, squashed commit included. Kept: `webui/native/demo_voices/*.wav` (its CMake reads them when
@@ -53,8 +58,8 @@ the `*.wav` and `*.safetensors` but the ones above), build, test, and commit, na
 - Alignment: task `"align"`, `audiocpp_request_set_audio` with the speech. Word times come back in samples of the
   aligner's own 16 kHz front end, not the input's rate. Its confidence is always 0.
 - Languages are passed as their primary subtag (`language::primary_subtag`: `en-GB` is spoken as `en`).
-- Each line is cached as a `.wav` in `<render-dir>/tts-cache`, keyed by the text, voice, language, rate and model
-  file name (so a new model does not reuse old audio), and by a voice's settings and seed if it has any. Without
+- Each line is cached as a `.wav` in `--tts-cache-dir`, `$VOXIMA_TTS_CACHE` or `<render-dir>/tts-cache`, keyed by the text,
+  voice, language, rate and model file name (so a new model does not reuse old audio), and by a voice's settings and seed if it has any. Without
   settings the key is what it was before there were any, so existing speech is still found (`TestVoice.cpp` holds it
   to that). A line with no seed gets a random one, which is shown in the progress line but left out of the key.
 
@@ -76,8 +81,8 @@ measured, on the CPU, by comparing the files:
 
 ## Voices
 
-`voices::` in a script names a reference clip per narrator, with any settings, relative to `--tts-voice-dir` (default `voices`). The
-clips in `voices/chatterbox/` are all CC0 or public domain, with their sources in `voices/chatterbox/SOURCES.md`. Clips
+`voices::` in a script names a reference clip per narrator, with any settings, relative to `--tts-voice-dir` (without it:
+the first there is of `voices`, `$VOXIMA_VOICES` and the installed `share/voxima/voices`). The clips in `voices/chatterbox/` are all CC0 or public domain, with their sources in `voices/chatterbox/SOURCES.md`. Clips
 that need credit (CC BY) are not kept, so a video cannot use one without credit by accident. Avoid Kyutai's Expresso
 and EARS sets (CC-BY-NC).
 
@@ -105,6 +110,11 @@ and EARS sets (CC-BY-NC).
   update); an upstream issue would be the way.
 - **Polish** is not in the aligner's language list, but aligned the sentences tried correctly. If it ever miscounts,
   the words fall back to the estimate.
-- Only mkv subtitle muxing has been checked on a real render; mp4 and webm have not.
+- **A video with subtitles is cut off where its first subtitle track ends.** `FfmpegMux` passes `-shortest`, and ffmpeg
+  (7.1.5 here) counts subtitle tracks among the streams it means. A 13 s render whose narration ends at 5.7 s comes out 5.7 s
+  long, picture and sound, and a cue of another language that ends after that point is dropped from its track. Re-muxing the
+  same files without `-shortest` keeps every frame and cue, in mkv, mp4 and webm.
+- Subtitle muxing has been checked on a real render of two languages in mkv, mp4 and webm, by reading the tracks back with
+  ffprobe and ffmpeg (codec, language, default, text), but not by playing them in a player.
 - `Narrator` and `Narration` have no tests that run without the real models (a fake `TTSClient` would allow it).
   The timing pieces under them (`Timeline`, `Retime`, `Compress`, `TimedWord`, word effects) are tested.
