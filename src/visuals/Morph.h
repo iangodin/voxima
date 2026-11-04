@@ -65,7 +65,7 @@ struct MorphOptions
 // otherwise cross-fades with whatever replaces it.
 //
 // Leaves of the two visuals (each glyph, each shape) are paired up by MorphOptions::leaves: by default
-// with the same tags first, then identical glyphs in reading order, then the closest. Paired leaves
+// the words of laid-out text first, then the same tags, then identical glyphs in reading order, then the closest. Paired leaves
 // morph into each other; a leaf with no partner fades out or in. A pair that is the same shape, only moved,
 // turned or scaled (the head of an arrow that turns) is carried there whole, turning about the point that stays
 // put, so leaves that turn together (the whole arrow) keep together and keep their form.

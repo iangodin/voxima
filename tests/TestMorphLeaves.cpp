@@ -557,6 +557,106 @@ TEST_CASE( "Text morphs match whole words", "[morph]" )
 	}
 }
 
+TEST_CASE( "Two different words keep the letters they have in common", "[morph]" )
+{
+	Theme theme = test_theme();
+	const FontStyle style{ Intent::PROSE };
+
+	// The letters of the first text with a dot for each that does not stay the same letter (ASCII text, with no ligatures; a
+	// space is not drawn, so it is not a leaf)
+	const auto kept = [&]( std::string from, const std::string &to, LeafMatch mode = LeafMatch::AUTO )
+	{
+		const auto a = to_outline( *make_text( theme, from, style ) );
+		const auto b = to_outline( *make_text( theme, to, style ) );
+		std::erase( from, ' ' );
+		REQUIRE( a.size() == from.size() );
+		REQUIRE( b.size() == static_cast<size_t>( std::count_if( to.begin(), to.end(), []( char c ) { return c != ' '; } ) ) );
+		const auto pairs = match_leaves( a, b, mode );
+		REQUIRE( complete( pairs, a.size(), b.size() ) );
+
+		// Never crossing: they all go the same way
+		int last = -1;
+		for ( auto p: pairs )
+		{
+			if ( p.a >= 0 && p.b >= 0 )
+			{
+				CHECK( p.a > last );
+				last = p.a;
+			}
+		}
+
+		std::string out( from.size(), '.' );
+		for ( auto p: pairs )
+		{
+			if ( p.a >= 0 && p.b >= 0 && a[static_cast<size_t>( p.a )].key == b[static_cast<size_t>( p.b )].key )
+			{
+				out[static_cast<size_t>( p.a )] = from[static_cast<size_t>( p.a )];
+			}
+		}
+		return out;
+	};
+
+	SECTION( "what they share at the end, when the starts are not the same length" )
+	{
+		CHECK( kept( "Scene-Referred", "Display-Referred" ) == ".....-Referred" );
+		CHECK( kept( "Display-Referred", "Scene-Referred" ) == ".......-Referred" );
+	}
+
+	SECTION( "at the start" )
+	{
+		CHECK( kept( "compute", "computing" ) == "comput." );
+	}
+
+	SECTION( "in the middle of the other" )
+	{
+		CHECK( kept( "relation", "correlation" ) == "relation" );
+		CHECK( kept( "normalise", "denormalised" ) == "normalise" );
+	}
+
+	SECTION( "more than one run, in order" )
+	{
+		CHECK( kept( "SDR-to-HDR", "HDR-to-SDR" ) == ".DR-to-.DR" );
+	}
+
+	SECTION( "one letter only at the very start or end" )
+	{
+		CHECK( kept( "big", "bag" ) == "b.g" );
+		CHECK( kept( "cat", "chart" ) == "c.t" );
+		CHECK( kept( "gamma", "grammar" ) == "gamma" ); // g, then "amma"
+	}
+
+	SECTION( "no letter slides across a word to where the same one is" )
+	{
+		CHECK( kept( "sin", "cos" ) == "..." );
+		CHECK( kept( "two", "dos" ) == "..." );
+	}
+
+	SECTION( "what is left turns into what is left, in order, and the same letter there stays" )
+	{
+		CHECK( kept( "one", "uno" ) == ".n." );
+		CHECK( kept( "Rec.709", "Rec.2020" ) == "Rec..0." );
+	}
+
+	SECTION( "words around them are not touched" )
+	{
+		CHECK( kept( "the Scene-Referred light", "the Display-Referred light" ) == "the.....-Referredlight" );
+	}
+
+	SECTION( "BY_WORD does the same" )
+	{
+		CHECK( kept( "Scene-Referred", "Display-Referred", LeafMatch::BY_WORD ) == ".....-Referred" );
+	}
+
+	SECTION( "what has no partner fades, and the rest are all paired" )
+	{
+		const auto a = to_outline( *make_text( theme, "compute", style ) );
+		const auto b = to_outline( *make_text( theme, "computing", style ) );
+		const auto pairs = match_leaves( a, b, LeafMatch::BY_WORD );
+		CHECK( both( pairs ) == 7 );
+		CHECK( only_b( pairs ) == 2 );
+	}
+}
+
 TEST_CASE( "Formulas made of several pieces of text are not mistaken for one word", "[morph]" )
 {
 	// Every text() in a formula is laid out on its own, so each starts again at "word0". Matching by that

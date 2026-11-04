@@ -102,7 +102,64 @@ std::vector<Word> words_of( const std::vector<OutlineShape> &shapes )
 	return words;
 }
 
-// Identical words stay together, in reading order; the words in between pair up in order
+// Fewer identical glyphs in a row than this are not kept, away from the ends of a word: one letter sliding across a word to
+// where the same letter happens to be (the s of "sin" -> "cos") looks like a mistake
+constexpr size_t MIN_COMMON_RUN = 2;
+
+// Two different words, glyph by glyph (a stretch of each: [ax, ax_end) and [by, by_end)). The longest run of identical glyphs
+// stays together, and so on either side of it, so "Scene-Referred" -> "Display-Referred" keeps "-Referred" and it only moves.
+// With no such run left, a first or last glyph that is the same is kept too ("big" -> "bag"), and what is left pairs up in order.
+void pair_common_runs( State &st, const Word &x, size_t ax, size_t ax_end, const Word &y, size_t by, size_t by_end )
+{
+	const auto same = [&]( size_t i, size_t j ) { return st.a[x.leaves[i]].key == st.b[y.leaves[j]].key; };
+
+	size_t longest = 0;
+	size_t run_x = 0;
+	size_t run_y = 0;
+	for ( size_t i = ax; i < ax_end; ++i )
+	{
+		for ( size_t j = by; j < by_end; ++j )
+		{
+			size_t length = 0;
+			while ( i + length < ax_end && j + length < by_end && same( i + length, j + length ) )
+			{
+				++length;
+			}
+			if ( length > longest )
+			{
+				longest = length;
+				run_x = i;
+				run_y = j;
+			}
+		}
+	}
+
+	if ( longest >= MIN_COMMON_RUN )
+	{
+		pair_common_runs( st, x, ax, run_x, y, by, run_y );
+		for ( size_t k = 0; k < longest; ++k )
+		{
+			st.pair( x.leaves[run_x + k], y.leaves[run_y + k] );
+		}
+		pair_common_runs( st, x, run_x + longest, ax_end, y, run_y + longest, by_end );
+		return;
+	}
+
+	if ( ax == 0 && by == 0 && ax < ax_end && by < by_end && same( ax, by ) )
+	{
+		st.pair( x.leaves[ax++], y.leaves[by++] );
+	}
+	if ( ax_end == x.leaves.size() && by_end == y.leaves.size() && ax < ax_end && by < by_end && same( ax_end - 1, by_end - 1 ) )
+	{
+		st.pair( x.leaves[--ax_end], y.leaves[--by_end] );
+	}
+	for ( ; ax < ax_end && by < by_end; ++ax, ++by )
+	{
+		st.pair( x.leaves[ax], y.leaves[by] );
+	}
+}
+
+// Identical words stay together, in reading order; the words in between pair up in order, keeping the glyphs they have in common
 void match_by_word( State &st )
 {
 	const auto wa = words_of( st.a );
@@ -138,7 +195,9 @@ void match_by_word( State &st )
 	{
 		for ( size_t k = 0; k < std::min( gap_a.size(), gap_b.size() ); ++k )
 		{
-			pair_words( wa[gap_a[k]], wb[gap_b[k]] );
+			const Word &x = wa[gap_a[k]];
+			const Word &y = wb[gap_b[k]];
+			pair_common_runs( st, x, 0, x.leaves.size(), y, 0, y.leaves.size() );
 		}
 		gap_a.clear();
 		gap_b.clear();

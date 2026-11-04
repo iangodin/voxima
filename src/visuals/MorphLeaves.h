@@ -13,7 +13,9 @@ enum class LeafMatch
 	AUTO,
 	// Only the words of laid-out text: identical words are kept, in reading order, and the words between
 	// them pair up in order, letter by letter ("the big cat" -> "the cat" keeps the and cat, and lets big
-	// fade; "one two" -> "uno dos" turns each word into the one at its place)
+	// fade; "one two" -> "uno dos" turns each word into the one at its place). The letters such a pair has
+	// in common stay as they are: runs of two or more, and a first or last letter that is the same
+	// ("Scene-Referred" -> "Display-Referred" keeps "-Referred", and only moves it)
 	BY_WORD,
 	// Only leaves under the same tag name (find_tag names: "numerator", "word3", ...), in order
 	BY_TAG,
