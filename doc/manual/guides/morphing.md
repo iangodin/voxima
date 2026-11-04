@@ -25,7 +25,9 @@ What happens to the visuals:
 
 Each *leaf* (a glyph, a shape) of the two visuals is paired with one of the other. By default (`LeafMatch::AUTO`):
 
-1. words of laid-out text, kept in reading order;
+1. words of laid-out text, kept in reading order. Two different words at the same place keep the letters they have in common, which
+   only move: runs of two or more, and a first or last letter that is the same ("Scene-Referred" to "Display-Referred" keeps
+   "-Referred"). The rest of them turn into each other in order;
 2. leaves with the **same tag**;
 3. identical glyphs, in reading order;
 4. what is left, by closeness (only leaves near each other and of similar size).

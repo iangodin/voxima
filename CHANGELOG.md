@@ -12,6 +12,9 @@
 
 ### Changed
 
+- **A morph keeps the letters two different words share**: `LeafMatch::AUTO` and `BY_WORD` keep runs of two or more identical glyphs,
+  and a first or last glyph that is the same, so "Scene-Referred" to "Display-Referred" only moves "-Referred". It used to pair the
+  letters of the two words from the left. Text morphs where words share letters look different when rendered again.
 - `TTSClient::synthesize` takes the settings as a new last argument.
 - `TTSClient` starts a new session for another clip, exaggeration or language, because a take otherwise depends on who spoke before.
 
