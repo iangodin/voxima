@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0-alpha.1 (2026-11-04)
 
 ### Added
 
@@ -23,6 +23,16 @@
 - **A video with subtitles was cut off where its first subtitle track ended**, picture and sound, and a later cue of another language
   was dropped. ffmpeg's `-shortest` counted the subtitle track, so whatever came after the last narrated line was lost. If a video of
   yours ends early, rendering it again gives all of it.
+
+### Known limitations
+
+- Seeds have only been checked on the CPU. The same seed may well make different audio on CUDA or Metal, and a shared cache keeps the
+  take it has whichever backend asks for it.
+- Speech on Metal is built in CI but not run there. `--tts-backend cpu` is the way back on a Mac.
+- The CUDA speech backend (`VOXIMA_TTS_CUDA=ON`) is not built or tested in CI, which builds and tests the CPU
+  backend on Linux and Windows.
+- Chinese and Japanese scripts are not spoken: audio.cpp's Chatterbox model does not list those languages.
+- Gradients are 8 bits a channel with no dithering, so long dark ramps show bands.
 
 ## 0.2.0-alpha.1 (2026-11-01)
 
