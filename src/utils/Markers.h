@@ -1,6 +1,10 @@
 #pragma once
 
+#include <algorithm>
 #include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -16,6 +20,10 @@
 //
 // Syntax: {name}, the name being letters, digits, '_' and '-'. Anything else in braces ("{a, b}") is ordinary text,
 // and a doubled brace is a literal one: "{{a}}" is the text "{a}". A marker between two spaces leaves one.
+//
+// {seed=7}, anywhere in a line, is not a cue point: it says which take of that line to make (see utils/Voice.h), and
+// belongs to that language alone. It is taken out the same way, with no space left by it at either end of the line. One
+// that is not a usable seed, or a second in a line, throws: it would otherwise be read out.
 struct Marker
 {
 	std::string name;
@@ -26,7 +34,27 @@ struct MarkedText
 {
 	std::string text;             // the text with the markers taken out
 	std::vector<Marker> markers;  // in the order they appear
+	std::optional<uint32_t> seed; // the line's {seed=N}
 };
+
+namespace markers_detail
+{
+inline uint32_t parse_seed( std::string_view digits, std::string_view line )
+{
+	uint64_t seed = 0;
+	bool usable = !digits.empty();
+	for ( const char c: digits )
+	{
+		usable = usable && c >= '0' && c <= '9' && seed <= UINT32_MAX;
+		seed = seed * 10 + static_cast<uint64_t>( c - '0' );
+	}
+	if ( !usable || seed == 0 || seed > UINT32_MAX )
+	{
+		throw std::runtime_error( "in '" + std::string( line ) + "': a {seed=N} needs a whole number from 1 to 4294967295 (0 would not come out the same twice)" );
+	}
+	return static_cast<uint32_t>( seed );
+}
+}
 
 inline MarkedText parse_markers( std::string_view marked )
 {
@@ -46,6 +74,31 @@ inline MarkedText parse_markers( std::string_view marked )
 			{
 				out.text += '{'; // an escaped brace
 				i += 2;
+				continue;
+			}
+
+			constexpr std::string_view seed_tag = "{seed=";
+			const size_t seed_close = marked.substr( i, seed_tag.size() ) == seed_tag ? marked.find( '}', i ) : std::string_view::npos;
+			if ( seed_close != std::string_view::npos )
+			{
+				if ( out.seed )
+				{
+					throw std::runtime_error( "in '" + std::string( marked ) + "': a line has one {seed=N}" );
+				}
+				out.seed = markers_detail::parse_seed( marked.substr( i + seed_tag.size(), seed_close - i - seed_tag.size() ), marked );
+				i = seed_close + 1;
+				if ( i < marked.size() && marked[i] == ' ' && ( out.text.empty() || out.text.back() == ' ' ) )
+				{
+					++i;
+				}
+				else if ( i == marked.size() && !out.text.empty() && out.text.back() == ' ' )
+				{
+					out.text.pop_back();
+					for ( auto &marker: out.markers )
+					{
+						marker.offset = std::min( marker.offset, out.text.size() );
+					}
+				}
 				continue;
 			}
 

@@ -1285,7 +1285,7 @@ steps::
 <li><code>"""</code> ... <code>"""</code> is a <strong>multi-line</strong> text: one entry per line. Line breaks matter: they are the points narration
   and subtitles are timed to (see <a href="../../guides/narration/">Narration</a>).</li>
 <li><code>meta</code> says which language the file is, and what it builds on (<code>inherit</code>, below).</li>
-<li><code>voices</code> names the narrators (see <a href="../../guides/narration/#voices">Narration</a>).</li>
+<li><code>voices</code> names the narrators, and how they speak (see <a href="../../guides/narration/#voices">Narration</a>).</li>
 <li><code>labels</code> is the usual place for short on-screen text: titles, captions, names.</li>
 <li><code>pronounce</code> says how words are said, wherever they appear (see <a href="#written-and-spoken-text">below</a>).</li>
 <li><code>chapters</code> names the scenes that are chapters of the video (see <a href="../../guides/rendering/#chapters">Chapters</a>).</li>
@@ -1342,6 +1342,8 @@ intro: """
 <p>Markers are never spoken or shown. Each language's narration gets a time for each, so a scene can say "until
 <code>a</code>" or "from <code>a</code> to <code>b</code>" and follow the speech in any language, where a <em>word number</em> would not carry over (words
 differ in number and length between languages). A name is letters, digits, <code>_</code> and <code>-</code>. A literal brace is a doubled one: <code>{{a}}</code>.</p>
+<p><code>{seed=7}</code> looks like a marker but is not a cue point: it picks the take of the line it is in (see
+<a href="../../guides/narration/#settings-and-takes">Settings and takes</a>).</p>
 <h2 id="written-and-spoken-text">Written and spoken text<a class="headerlink" href="#written-and-spoken-text" title="Permanent link">&para;</a></h2>
 <p>Text on screen is not always what should be said. In narrated text, <code>&lt;written|spoken&gt;</code> shows one and says the
 other:</p>

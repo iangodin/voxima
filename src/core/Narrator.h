@@ -96,6 +96,7 @@ private:
 	};
 
 	std::filesystem::path _voice_ref;
+	SpeechSettings _voice_settings;
 	std::string _language;
 	std::string _tts_language;
 	AudioBuffer _buffer;

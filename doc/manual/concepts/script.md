@@ -37,7 +37,7 @@ steps::
 - `"""` ... `"""` is a **multi-line** text: one entry per line. Line breaks matter: they are the points narration
   and subtitles are timed to (see [Narration](../guides/narration.md)).
 - `meta` says which language the file is, and what it builds on (`inherit`, below).
-- `voices` names the narrators (see [Narration](../guides/narration.md#voices)).
+- `voices` names the narrators, and how they speak (see [Narration](../guides/narration.md#voices)).
 - `labels` is the usual place for short on-screen text: titles, captions, names.
 - `pronounce` says how words are said, wherever they appear (see [below](#written-and-spoken-text)).
 - `chapters` names the scenes that are chapters of the video (see [Chapters](../guides/rendering.md#chapters)).
@@ -110,6 +110,9 @@ intro: """
 Markers are never spoken or shown. Each language's narration gets a time for each, so a scene can say "until
 `a`" or "from `a` to `b`" and follow the speech in any language, where a *word number* would not carry over (words
 differ in number and length between languages). A name is letters, digits, `_` and `-`. A literal brace is a doubled one: `{{a}}`.
+
+`{seed=7}` looks like a marker but is not a cue point: it picks the take of the line it is in (see
+[Settings and takes](../guides/narration.md#settings-and-takes)).
 
 ## Written and spoken text
 

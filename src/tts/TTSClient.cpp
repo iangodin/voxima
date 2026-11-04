@@ -33,23 +33,11 @@ uint64_t fnv1a( const std::string &s )
 	return hash;
 }
 
-// Model filename is folded into the key so swapping the GGUF (a quantization
-// change, a version bump) automatically invalidates old cache entries
-// instead of silently serving audio from a different model.
-std::string compute_hash(
-	const std::string &model_name,
-	const std::string &text,
-	const std::filesystem::path &voice_ref_path,
-	const std::string &language,
-	float rate )
+// A seed that is not 0: audio.cpp takes 0 to mean "a different one each time"
+uint32_t pick_seed()
 {
-	std::stringstream ss;
-	ss << model_name << "|" << voice_ref_path.string() << "|" << language << "|"
-	   << std::fixed << std::setprecision( 2 ) << rate << "|" << text;
-	uint64_t h = fnv1a( ss.str() );
-	std::stringstream res;
-	res << std::hex << std::setw( 16 ) << std::setfill( '0' ) << h;
-	return res.str();
+	std::random_device device;
+	return std::uniform_int_distribution<uint32_t>( 1, UINT32_MAX )( device );
 }
 
 std::vector<float> read_reference_clip( const std::filesystem::path &path, int &sample_rate, int &channels )
@@ -104,6 +92,32 @@ void write_wav( const std::filesystem::path &path, const AudioBuffer &buffer )
 	sf_close( sndfile );
 }
 
+}
+
+std::string speech_cache_name(
+	const std::string &model_name,
+	const std::string &text,
+	const std::filesystem::path &voice_ref_path,
+	const std::string &language,
+	float rate,
+	const SpeechSettings &settings )
+{
+	std::stringstream ss;
+	ss << model_name << "|" << voice_ref_path.string() << "|" << language << "|"
+	   << std::fixed << std::setprecision( 2 ) << rate << "|" << text;
+	// (after a line break, which a line of text does not have, so no text can be taken for settings)
+	for ( const auto &[name, value]: settings.options )
+	{
+		ss << "\n" << name << "=" << value;
+	}
+	if ( settings.seed )
+	{
+		ss << "\nseed=" << *settings.seed;
+	}
+	uint64_t h = fnv1a( ss.str() );
+	std::stringstream res;
+	res << std::hex << std::setw( 16 ) << std::setfill( '0' ) << h;
+	return res.str();
 }
 
 std::string short_line( const std::string &text, size_t bytes )
@@ -219,13 +233,21 @@ TTSClient::TTSClient(
 	_model = std::make_unique<ModelHandle>( ModelHandle{
 		std::unique_ptr<audiocpp_model, ModelDeleter>( model_raw ) } );
 
+	start_session();
+}
+
+void TTSClient::start_session()
+{
+	// (the one there is goes first: both would hold the model's working memory at once)
+	_session.reset();
+
 	// "clon" is audio.cpp's internal task token for voice cloning - Chatterbox
 	// always needs a reference clip, there is no built-in-voice TTS path for
 	// this family (only for the separate chatterbox_turbo family).
 	audiocpp_backend_config backend_config = {};
-	backend_config.backend = backend.c_str();
+	backend_config.backend = _backend.c_str();
 	backend_config.device = 0;
-	backend_config.threads = threads;
+	backend_config.threads = _threads;
 
 	audiocpp_session *session_raw = nullptr;
 	if ( audiocpp_session_create( _model->ptr.get(), "clon", "offline", &backend_config, nullptr, &session_raw ) !=
@@ -250,7 +272,8 @@ SynthesisResult TTSClient::synthesize(
 	const std::string &text,
 	const std::filesystem::path &voice_ref_path,
 	const std::string &language,
-	float rate )
+	float rate,
+	const SpeechSettings &settings )
 {
 	SynthesisResult result;
 	result.success = false;
@@ -267,7 +290,7 @@ SynthesisResult TTSClient::synthesize(
 				std::filesystem::create_directories( _cache_dir );
 			}
 			cache_path = _cache_dir /
-				( compute_hash( model_name, text, voice_ref_path, language, rate ) + ".wav" );
+				( speech_cache_name( model_name, text, voice_ref_path, language, rate, settings ) + ".wav" );
 
 			if ( std::filesystem::exists( *cache_path ) )
 			{
@@ -319,6 +342,31 @@ SynthesisResult TTSClient::synthesize(
 			audiocpp_request_set_speaking_rate( request.get(), rate );
 		}
 
+		const uint32_t seed = settings.seed ? *settings.seed : pick_seed();
+		const auto set_option = [&]( const std::string &name, const std::string &value )
+		{
+			if ( audiocpp_request_set_option( request.get(), name.c_str(), value.c_str() ) != AUDIOCPP_OK )
+			{
+				throw std::runtime_error( "TTS: set_option " + name + ": " + audiocpp_last_error() );
+			}
+		};
+		for ( const auto &[name, value]: settings.options )
+		{
+			set_option( name, value );
+		}
+		set_option( "seed", std::to_string( seed ) );
+
+		// A session that has already conditioned on another clip, exaggeration or language gives other audio for the
+		// same seed than one that has not, so a take would depend on who else spoke first. Each is given a new session.
+		const auto exaggeration = settings.options.find( "exaggeration" );
+		std::string conditioning = voice_ref_path.string() + "\n" + language + "\n";
+		conditioning += exaggeration == settings.options.end() ? std::string{} : exaggeration->second;
+		if ( !_conditioning.empty() && _conditioning != conditioning )
+		{
+			start_session();
+		}
+		_conditioning = std::move( conditioning );
+
 		audiocpp_result *result_raw = nullptr;
 		if ( audiocpp_session_run( _session->ptr.get(), request.get(), &result_raw ) != AUDIOCPP_OK )
 		{
@@ -352,7 +400,7 @@ SynthesisResult TTSClient::synthesize(
 		_stats.seconds_made += result.audio->duration();
 		_stats.making_time += took;
 		std::cout << std::fixed << std::setprecision( 1 ) << "TTS " << language << " " << _stats.lines_made + _stats.lines_cached
-				  << ": '" << short_line( text ) << "' " << result.audio->duration() << " s, took " << took << " s" << std::endl;
+				  << ": '" << short_line( text ) << "' " << result.audio->duration() << " s, took " << took << " s, seed " << seed << std::endl;
 
 		if ( cache_path )
 		{

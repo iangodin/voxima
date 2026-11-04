@@ -32,6 +32,58 @@ Japanese text can be shown but **cannot be narrated**. Subtitle timing (the opti
 available for every language either; a language without it still gets subtitles, timed by distributing the
 words along each line.
 
+### Settings and takes
+
+Chatterbox sometimes stutters, draws a word out, or pauses in the middle of a phrase. To change how a voice speaks, give it
+settings along with its clip:
+
+```huml
+voices::
+  narrator::
+    clip: "chatterbox/en-voice-zero-robert-middleton.wav"
+    guidance_scale: 0.3
+    exaggeration: 0.5
+    seed: 42
+```
+
+| Setting | Default | |
+|---|---|---|
+| `guidance_scale` | 0.5 | How closely it follows the voice and the text. Around 0.3 is the usual thing to try for uneven pacing. |
+| `exaggeration` | 0.5 | How expressive it is. |
+| `temperature` | 0.8 | How much it varies. |
+| `repetition_penalty` | 1.2 | How much it avoids repeating itself. |
+| `min_p`, `top_p` | 0.05, 1.0 | Which sounds it may choose from. |
+| `seed` | | Which take to make, a whole number from 1 to 4294967295. |
+
+A script checks these when it is loaded, so a misspelled setting is an error. A script that inherits a voice can change only some
+of its settings, but a voice given as a plain clip replaces the whole voice.
+
+Speech comes out differently each time it is made, and the [cache](rendering.md#what-is-in-the-render-directory) is what keeps it the same from one render to
+the next. A **seed** makes a take repeatable. Each line that is made reports the seed it used, so when you like a take you can
+write that seed down:
+
+```
+TTS en 12: 'The OETF is…' 3.1 s, took 18.2 s, seed 4081819243
+```
+
+To replace one bad take, give that line a seed of its own with `{seed=N}`, anywhere in the line. Try another number until it sounds
+right; the other lines are not touched:
+
+```huml
+intro: """
+  This line is fine as it is.
+  {seed=7}This one stuttered, so it has a take of its own.
+"""
+```
+
+Like a marker, it is never spoken or shown (use `strip_markers` for text you show yourself), but it belongs to that language alone and
+the other languages need not have one. A seed makes the same audio on the same kind of machine: a different `--tts-backend`
+may well make different audio from it, so keep the cache of a video you are happy with.
+
+Changing a voice's settings or its seed makes that voice's speech again, which can take a while. Lines with their own `{seed=N}` keep
+that seed when the voice's `seed` changes. Speech made before a voice had settings stays in the cache and is used again if the
+settings are taken away.
+
 ## Speaking in a scene
 
 ```cpp

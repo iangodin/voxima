@@ -49,6 +49,7 @@ add_executable( voxima_unit_tests
 	TestPalette.cpp
 	TestFontStacks.cpp
 	TestThemeFile.cpp
+	TestVoice.cpp
 	TestVolume.cpp
 	TestLanguage.cpp
 	TestScriptLanguageFallback.cpp

@@ -837,6 +837,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Voices">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#settings-and-takes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Settings and takes
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1200,6 +1217,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Voices">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#settings-and-takes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Settings and takes
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1298,6 +1332,77 @@ in <code>voices/chatterbox/SOURCES.md</code>.</p>
 Japanese text can be shown but <strong>cannot be narrated</strong>. Subtitle timing (the optional aligner model) is not
 available for every language either; a language without it still gets subtitles, timed by distributing the
 words along each line.</p>
+<h3 id="settings-and-takes">Settings and takes<a class="headerlink" href="#settings-and-takes" title="Permanent link">&para;</a></h3>
+<p>Chatterbox sometimes stutters, draws a word out, or pauses in the middle of a phrase. To change how a voice speaks, give it
+settings along with its clip:</p>
+<div class="highlight"><pre><span></span><code>voices::
+  narrator::
+    clip: "chatterbox/en-voice-zero-robert-middleton.wav"
+    guidance_scale: 0.3
+    exaggeration: 0.5
+    seed: 42
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Default</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>guidance_scale</code></td>
+<td>0.5</td>
+<td>How closely it follows the voice and the text. Around 0.3 is the usual thing to try for uneven pacing.</td>
+</tr>
+<tr>
+<td><code>exaggeration</code></td>
+<td>0.5</td>
+<td>How expressive it is.</td>
+</tr>
+<tr>
+<td><code>temperature</code></td>
+<td>0.8</td>
+<td>How much it varies.</td>
+</tr>
+<tr>
+<td><code>repetition_penalty</code></td>
+<td>1.2</td>
+<td>How much it avoids repeating itself.</td>
+</tr>
+<tr>
+<td><code>min_p</code>, <code>top_p</code></td>
+<td>0.05, 1.0</td>
+<td>Which sounds it may choose from.</td>
+</tr>
+<tr>
+<td><code>seed</code></td>
+<td></td>
+<td>Which take to make, a whole number from 1 to 4294967295.</td>
+</tr>
+</tbody>
+</table>
+<p>A script checks these when it is loaded, so a misspelled setting is an error. A script that inherits a voice can change only some
+of its settings, but a voice given as a plain clip replaces the whole voice.</p>
+<p>Speech comes out differently each time it is made, and the <a href="../rendering/#what-is-in-the-render-directory">cache</a> is what keeps it the same from one render to
+the next. A <strong>seed</strong> makes a take repeatable. Each line that is made reports the seed it used, so when you like a take you can
+write that seed down:</p>
+<div class="highlight"><pre><span></span><code>TTS en 12: 'The OETF is…' 3.1 s, took 18.2 s, seed 4081819243
+</code></pre></div>
+<p>To replace one bad take, give that line a seed of its own with <code>{seed=N}</code>, anywhere in the line. Try another number until it sounds
+right; the other lines are not touched:</p>
+<div class="highlight"><pre><span></span><code>intro: """
+  This line is fine as it is.
+  {seed=7}This one stuttered, so it has a take of its own.
+"""
+</code></pre></div>
+<p>Like a marker, it is never spoken or shown (use <code>strip_markers</code> for text you show yourself), but it belongs to that language alone and
+the other languages need not have one. A seed makes the same audio on the same kind of machine: a different <code>--tts-backend</code>
+may well make different audio from it, so keep the cache of a video you are happy with.</p>
+<p>Changing a voice's settings or its seed makes that voice's speech again, which can take a while. Lines with their own <code>{seed=N}</code> keep
+that seed when the voice's <code>seed</code> changes. Speech made before a voice had settings stays in the cache and is used again if the
+settings are taken away.</p>
 <h2 id="speaking-in-a-scene">Speaking in a scene<a class="headerlink" href="#speaking-in-a-scene" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><span class="n">Scene</span><span class="w"> </span><span class="nf">intro</span><span class="p">(</span><span class="w"> </span><span class="n">Stage</span><span class="w"> </span><span class="o">&amp;</span><span class="n">stage</span><span class="p">,</span><span class="w"> </span><span class="n">Script</span><span class="w"> </span><span class="o">&amp;</span><span class="n">script</span><span class="w"> </span><span class="p">)</span>
 <span class="p">{</span>

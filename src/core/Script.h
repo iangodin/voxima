@@ -3,8 +3,10 @@
 
 #include <utils/Huml.h>
 #include <utils/Pronounce.h>
+#include <utils/Voice.h>
 
 #include <filesystem>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -57,6 +59,10 @@ public:
 		return found == _pronunciations.end() ? none : found->second;
 	}
 
+	// A narrator from the script's "voices" section for a language (see utils/Voice.h). Checked when the script is loaded;
+	// throws for a name that is not there.
+	const Voice &voice( std::string_view lang, std::string_view name ) const;
+
 	const auto &languages( void ) const
 	{
 		return _languages;
@@ -84,6 +90,7 @@ private:
 	huml::Value load_recursive( const std::string &lang );
 	std::map<std::string,huml::Value, std::less<>> _native_scripts;
 	std::map<std::string, Pronunciations, std::less<>> _pronunciations;
+	std::map<std::string, std::map<std::string, Voice, std::less<>>, std::less<>> _voices;
 	huml::Value _missing = { huml::Missing{} };
 	std::filesystem::path _directory;
 };
