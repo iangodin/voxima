@@ -101,7 +101,9 @@ and EARS sets (CC-BY-NC).
   80 ms (`audio/Compress.h`), then the speech with ffmpeg's `atempo`, which keeps the pitch (`audio/Stretch.h`). The
   main language is never changed.
 - Subtitle cues run from a line's first to last aligned word (the whole line without alignment). They are written as
-  SRT and WebVTT next to the render, and muxed as `srt` (mkv), `mov_text` (mp4) or `webvtt` (webm).
+  SRT and WebVTT next to the render, and muxed as `srt` (mkv), `mov_text` (mp4) or `webvtt` (webm). The mux must not use
+  ffmpeg's `-shortest`, which counts a subtitle track as a stream and cuts the video off where the first one ends (seen with
+  ffmpeg 7.1.5). There is no test for this: CI machines may not have ffmpeg.
 
 ## Known gaps
 
@@ -110,10 +112,6 @@ and EARS sets (CC-BY-NC).
   update); an upstream issue would be the way.
 - **Polish** is not in the aligner's language list, but aligned the sentences tried correctly. If it ever miscounts,
   the words fall back to the estimate.
-- **A video with subtitles is cut off where its first subtitle track ends.** `FfmpegMux` passes `-shortest`, and ffmpeg
-  (7.1.5 here) counts subtitle tracks among the streams it means. A 13 s render whose narration ends at 5.7 s comes out 5.7 s
-  long, picture and sound, and a cue of another language that ends after that point is dropped from its track. Re-muxing the
-  same files without `-shortest` keeps every frame and cue, in mkv, mp4 and webm.
 - Subtitle muxing has been checked on a real render of two languages in mkv, mp4 and webm, by reading the tracks back with
   ffprobe and ffmpeg (codec, language, default, text), but not by playing them in a player.
 - `Narrator` and `Narration` have no tests that run without the real models (a fake `TTSClient` would allow it).
